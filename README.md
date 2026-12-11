@@ -1,8 +1,7 @@
-# sniffnet-windows-automation
-Keep Sniffnet out of your taskbar and tucked cleanly into the Windows system tray—complete with automated PCAP archiving, Zip rotation, and Task Scheduler auto-start.
 Sniffnet Windows Automation & Headless Tray Wrapper
 
-A lightweight PowerShell wrapper and Windows Task Scheduler configuration to run Sniffnet silently in the background with automated PCAP rotation, .NET Zip compression, a 15 GB storage cap, crash auto-recovery, and a custom system tray controller.
+Keep Sniffnet out of your taskbar and tucked cleanly into the Windows system tray—complete with automated PCAP archiving, Zip rotation, crash recovery, and Task Scheduler auto-start.
+A lightweight PowerShell wrapper and Windows Task Scheduler configuration to run Sniffnet silently in the background with automated PCAP rotation, .NET Zip compression, a 15 GB storage cap, and a custom system tray controller.
 
 Features
 
@@ -42,7 +41,8 @@ Copy the exact InterfaceDescription (or Name) of your active Wi-Fi or Ethernet a
 
 1. Create the logs folder: C:\Program Files\Sniffnet\Sniffnet Logs\
 2. Place Start-Sniffnet.ps1 inside C:\Program Files\Sniffnet\.
-3. Open Start-Sniffnet.ps1 and replace YOUR_NETWORK_ADAPTER_NAME at the top of the script with the adapter name you copied in Step 1:powershell
+3. Open Start-Sniffnet.ps1 and replace YOUR_NETWORK_ADAPTER_NAME at the top of the script with the adapter name you copied in Step 1:
+powershell
 $adapterName = "Your Adapter Description Here"
 Use code with caution.
 
@@ -58,7 +58,8 @@ Use code with caution.
 4. Actions Tab:
 	• Action: Start a program
 	• Program/script: powershell.exe
-	• Add arguments:text
+	• Add arguments:
+text
 -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Program Files\Sniffnet\Start-Sniffnet.ps1"
 Use code with caution.
 5. Conditions Tab:
@@ -69,6 +70,11 @@ Use code with caution.
 	• Under If the task is already running, the following rule applies, select Stop the existing instance.
 
 Files Included
+• Start-Sniffnet.ps1 — PowerShell wrapper handling process lifecycle, window hiding, tiered storage cleanup, system tray UI, and health monitoring.
+• Sniffnet_Automation_Reference.txt — Complete technical reference covering paths, Task Scheduler settings, and troubleshooting notes.
+
+
+
 
 • Start-Sniffnet.ps1 — PowerShell wrapper handling process lifecycle, window hiding, tiered storage cleanup, system tray UI, and health monitoring.
-• Sniffnet_Reference.txt — Complete technical reference covering paths, Task Scheduler settings, and troubleshooting notes.
+• Sniffnet_Automation_Reference.txt — Complete technical reference covering paths, Task Scheduler settings, and troubleshooting notes.
