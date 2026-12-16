@@ -3,21 +3,18 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-# --- USER CONFIGURATION ---
-$adapterName = "YOUR_NETWORK_ADAPTER_NAME" # e.g., "Wi-Fi" or "Ethernet"
 $logDir = "C:\Program Files\Sniffnet\Sniffnet Logs"
+$activeFile = Join-Path $logDir "sniffnet.pcap"
+$activityLog = Join-Path $logDir "sniffnet_activity.log"
+$lockFile = Join-Path $logDir "wrapper_session.lock"
 $scriptPath = "C:\Program Files\Sniffnet\Start-Sniffnet.ps1"
 $exePath = "C:\Program Files\Sniffnet\sniffnet.exe"
+$adapterDesc = "YOUR_NETWORK_ADAPTER_DESCRIPTION"
 
 $daysBeforeCompress = 3
 $daysToKeep = 7
 $maxFolderSizeGB = 15
 $heartbeatIntervalMinutes = 30
-# --------------------------
-
-$activeFile = Join-Path $logDir "sniffnet.pcap"
-$activityLog = Join-Path $logDir "sniffnet_activity.log"
-$lockFile = Join-Path $logDir "wrapper_session.lock"
 
 function Write-ActivityLog {
     param([string]$Message)
@@ -53,25 +50,133 @@ if ($oldWrappers) {
     Write-ActivityLog "Check OK: No overlapping wrapper scripts running."
 }
 
-# 1. Archive previous capture immediately
+# 1. Stop existing Sniffnet processes before archiving to release file locks
+$oldSniffnet = Get-Process -Name "sniffnet" -ErrorAction SilentlyContinue
+if ($oldSniffnet) {
+    Write-ActivityLog "WARNING: Existing Sniffnet process(es) found (PID: $($oldSniffnet.Id -join ', ')). Stopping before archiving."
+    $oldSniffnet | Stop-Process -Force -ErrorAction SilentlyContinue
+    $oldSniffnet | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
+}
+# 2. Archive previous capture safely (with retry for kernel file-handle release)
 if (Test-Path $activeFile) {
     $fileDate = (Get-Item $activeFile).LastWriteTime.ToString("dd-MM-yyyy_HH-mm-ss")
     $archiveName = "sniffnet_$fileDate.pcap"
-    Rename-Item -Path $activeFile -NewName $archiveName -ErrorAction SilentlyContinue
-    Write-ActivityLog "Archived previous capture as $archiveName."
+    $archived = $false
+    $lastErr = ""
+
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        try {
+            Rename-Item -Path $activeFile -NewName $archiveName -ErrorAction Stop
+            Write-ActivityLog "Archived previous capture as $archiveName."
+            $archived = $true
+            break
+        } catch {
+            $lastErr = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    if (-not $archived) {
+        Write-ActivityLog "ERROR: Failed to archive previous capture after 10 attempts ($lastErr)."
+    }
+}
+# 2. Archive previous capture safely (with retry for kernel file-handle release)
+if (Test-Path $activeFile) {
+    $fileDate = (Get-Item $activeFile).LastWriteTime.ToString("dd-MM-yyyy_HH-mm-ss")
+    $archiveName = "sniffnet_$fileDate.pcap"
+    $archived = $false
+    $lastErr = ""
+
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        try {
+            Rename-Item -Path $activeFile -NewName $archiveName -ErrorAction Stop
+            Write-ActivityLog "Archived previous capture as $archiveName."
+            $archived = $true
+            break
+        } catch {
+            $lastErr = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    if (-not $archived) {
+        Write-ActivityLog "ERROR: Failed to archive previous capture after 10 attempts ($lastErr)."
+    }
+}
+# 2. Archive previous capture safely (with retry for kernel file-handle release)
+if (Test-Path $activeFile) {
+    $fileDate = (Get-Item $activeFile).LastWriteTime.ToString("dd-MM-yyyy_HH-mm-ss")
+    $archiveName = "sniffnet_$fileDate.pcap"
+    $archived = $false
+    $lastErr = ""
+
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        try {
+            Rename-Item -Path $activeFile -NewName $archiveName -ErrorAction Stop
+            Write-ActivityLog "Archived previous capture as $archiveName."
+            $archived = $true
+            break
+        } catch {
+            $lastErr = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    if (-not $archived) {
+        Write-ActivityLog "ERROR: Failed to archive previous capture after 10 attempts ($lastErr)."
+    }
+}
+# 2. Archive previous capture safely (with retry for kernel file-handle release)
+if (Test-Path $activeFile) {
+    $fileDate = (Get-Item $activeFile).LastWriteTime.ToString("dd-MM-yyyy_HH-mm-ss")
+    $archiveName = "sniffnet_$fileDate.pcap"
+    $archived = $false
+    $lastErr = ""
+
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        try {
+            Rename-Item -Path $activeFile -NewName $archiveName -ErrorAction Stop
+            Write-ActivityLog "Archived previous capture as $archiveName."
+            $archived = $true
+            break
+        } catch {
+            $lastErr = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    if (-not $archived) {
+        Write-ActivityLog "ERROR: Failed to archive previous capture after 10 attempts ($lastErr)."
+    }
 }
 
-# 2. Stop existing Sniffnet processes before launching
-$oldSniffnet = Get-Process -Name "sniffnet" -ErrorAction SilentlyContinue
-if ($oldSniffnet) {
-    Write-ActivityLog "WARNING: Existing Sniffnet process(es) found (PID: $($oldSniffnet.Id -join ', ')). Stopping before restart."
-    $oldSniffnet | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 500
+# 2. Archive previous capture safely (with retry for kernel file-handle release)
+if (Test-Path $activeFile) {
+    $fileDate = (Get-Item $activeFile).LastWriteTime.ToString("dd-MM-yyyy_HH-mm-ss")
+    $archiveName = "sniffnet_$fileDate.pcap"
+    $archived = $false
+    $lastErr = ""
+
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        try {
+            Rename-Item -Path $activeFile -NewName $archiveName -ErrorAction Stop
+            Write-ActivityLog "Archived previous capture as $archiveName."
+            $archived = $true
+            break
+        } catch {
+            $lastErr = $_.Exception.Message
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    if (-not $archived) {
+        Write-ActivityLog "ERROR: Failed to archive previous capture after 10 attempts ($lastErr)."
+    }
 }
 
 # 3. Launch Sniffnet first (Instant-Start)
 $startTime = Get-Date
-$proc = Start-Process $exePath -ArgumentList "-a `"$adapterName`"" -PassThru
+$proc = Start-Process $exePath -ArgumentList "-a `"$adapterDesc`"" -PassThru
 
 if ($proc) {
     Write-ActivityLog "Started Sniffnet (PID: $($proc.Id))."
@@ -121,13 +226,21 @@ public class WinHide {
 }
 "@
 
-Start-Sleep -Seconds 4
-$hwnd = [WinHide]::FindProcessWindow($proc.Id)
+# Poll up to 10 seconds (40 x 250ms) so window hides immediately upon creation
+$hwnd = [IntPtr]::Zero
+for ($i = 0; $i -lt 40; $i++) {
+    Start-Sleep -Milliseconds 250
+    $hwnd = [WinHide]::FindProcessWindow($proc.Id)
+    if ($hwnd -ne [IntPtr]::Zero) {
+        break
+    }
+}
+
 if ($hwnd -ne [IntPtr]::Zero) {
     [WinHide]::ShowWindow($hwnd, 0)
     Write-ActivityLog "Main dashboard window hidden successfully (HWND: $hwnd)."
 } else {
-    Write-ActivityLog "WARNING: Could not capture window handle; window may still be visible."
+    Write-ActivityLog "WARNING: Could not capture window handle within 10s; window may still be visible."
 }
 
 $script:manualAction = $false
@@ -146,6 +259,7 @@ $toggleWindow = {
         Write-ActivityLog "WARNING: Unable to toggle window - no active window found for PID $($proc.Id)."
     }
 }
+
 
 # 5. Background Maintenance (5A: Delete >7d, 5B: Fast .NET Compress >3d, 5C: 15GB Cap)
 $expiredFiles = Get-ChildItem -Path $logDir -Filter "sniffnet_*" |
@@ -208,6 +322,9 @@ $trayIcon = New-Object System.Windows.Forms.NotifyIcon
 $trayIcon.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exePath)
 $trayIcon.Text = "Sniffnet: Capturing | 0 MB | Up 0h 0m"
 
+# Double-click tray icon to quickly toggle Sniffnet window
+$trayIcon.Add_DoubleClick({ & $toggleWindow })
+
 $contextMenu = New-Object System.Windows.Forms.ContextMenuStrip
 
 $itemToggle = $contextMenu.Items.Add("Show / Hide Sniffnet")
@@ -234,6 +351,7 @@ $itemRestart = $contextMenu.Items.Add("Restart Capture")
 $itemRestart.Add_Click({
     Write-ActivityLog "RESTART: User triggered manual capture restart from tray menu."
     $script:manualAction = $true
+    Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
     $appContext.ExitThread()
     Start-Process "powershell.exe" "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`""
 })
@@ -293,9 +411,16 @@ $timer.Add_Tick({
         if ($runningCount -gt 1) {
             $dupNote = " | WARNING: $runningCount instances detected!"
         }
-        $captureStatus = "IDLE/STALLED (0 MB growth)"
+
         if ($growthMB -gt 0) {
             $captureStatus = "Capturing (+$growthMB MB)"
+        } else {
+            $adapter = Get-NetAdapter | Where-Object { $_.InterfaceDescription -eq $adapterDesc } | Select-Object -First 1
+            if ($adapter -and $adapter.Status -ne "Up") {
+                $captureStatus = "NO NETWORK (Adapter $($adapter.Status))"
+            } else {
+                $captureStatus = "IDLE/STALLED (0 MB growth)"
+            }
         }
         Write-ActivityLog "HEARTBEAT: Running (PID: $($proc.Id), Responding: $($proc.Responding)) | Capture: $captureStatus, Total: $currentSizeMB MB$dupNote"
     }
