@@ -6,12 +6,12 @@ A lightweight PowerShell wrapper and Windows Task Scheduler configuration to run
 
 ## Features
 
-- **Headless Background Capture:** Launches `sniffnet.exe` bound directly to your chosen network adapter and hides the main GUI window via Win32 `EnumWindows` without blocking packet capture.
+- **Headless Background Capture:** Launches `sniffnet.exe` bound directly to your chosen network adapter and hides the main GUI window via Win32 `EnumWindows` polling without blocking packet capture.
 - **Custom System Tray Controller:**
-  - **Show / Hide Sniffnet:** Toggle the live Sniffnet dashboard anytime.
+  - **Double-Click / Show / Hide Sniffnet:** Toggle the live Sniffnet dashboard anytime.
   - **Open Activity Log:** Quickly inspect `sniffnet_activity.log` in Notepad.
   - **Open Logs Folder:** Jump straight to your `.pcap` and `.zip` captures.
-  - **Restart Capture:** Safely archive the active capture and start a fresh session.
+  - **Restart Capture:** Safely stop capture, archive the active `.pcap` with file-lock retry protection, and start a fresh session.
   - **Exit Sniffnet:** Cleanly stop capture, remove the session lock, and dispose of the tray icon.
 - **Tiered Storage & Retention Lifecycle:**
   - **Days 0–3:** Kept as uncompressed `.pcap` files for instant opening in Sniffnet or Wireshark.
@@ -19,7 +19,7 @@ A lightweight PowerShell wrapper and Windows Task Scheduler configuration to run
   - **7+ Days & 15 GB Cap:** Automatically deletes archives older than 7 days and enforces a hard 15 GB folder size limit (oldest files removed first).
 - **Health Monitoring & Auto-Recovery:**
   - Live tray hover tooltip showing active `.pcap` size and session uptime.
-  - 30-minute heartbeat logging process responsiveness, capture growth, and duplicate instance checks.
+  - 30-minute network-aware heartbeat logging process responsiveness, capture growth (`Capturing`, `NO NETWORK`, or `IDLE/STALLED`), and duplicate instance checks.
   - Automatic 10-second crash recovery and forensic lock-file detection if a previous session was force-killed.
 
 ## Prerequisites
@@ -29,19 +29,23 @@ A lightweight PowerShell wrapper and Windows Task Scheduler configuration to run
 
 ## Setup Instructions
 
-### 1. Find Your Network Adapter Name
+### 1. Find Your Network Adapter Description
 Open PowerShell and run:
 
-    Get-NetAdapter | Select-Object Name, InterfaceDescription, Status
+```powershell
+Get-NetAdapter | Select-Object Name, InterfaceDescription, Status
+```
 
-Copy the exact `InterfaceDescription` (or `Name`) of your active Wi-Fi or Ethernet adapter.
+Copy the exact `InterfaceDescription` of your active Wi-Fi or Ethernet adapter.
 
 ### 2. Configure `Start-Sniffnet.ps1`
 1. Create the logs folder: `C:\Program Files\Sniffnet\Sniffnet Logs\`
 2. Place `Start-Sniffnet.ps1` inside `C:\Program Files\Sniffnet\`.
-3. Open `Start-Sniffnet.ps1` and replace `YOUR_NETWORK_ADAPTER_NAME` at the top of the script with the adapter name you copied in Step 1:
+3. Open `Start-Sniffnet.ps1` and replace `YOUR_NETWORK_ADAPTER_DESCRIPTION` at the top of the script with the adapter description you copied in Step 1:
 
-    $adapterName = "Your Adapter Description Here"
+```powershell
+$adapterDesc = "Your Adapter Description Here"
+```
 
 ### 3. Configure Windows Task Scheduler
 1. Open **Task Scheduler** and click **Create Task...**
@@ -56,10 +60,13 @@ Copy the exact `InterfaceDescription` (or `Name`) of your active Wi-Fi or Ethern
    - **Program/script:** `powershell.exe`
    - **Add arguments:**
 
-    -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Program Files\Sniffnet\Start-Sniffnet.ps1"
+```text
+-WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Program Files\Sniffnet\Start-Sniffnet.ps1"
+```
 
 5. **Conditions Tab:**
-   - Uncheck **Start the task only if the computer is on AC power** (for laptops).
+   - Under **Power**, uncheck **Start the task only if the computer is on AC power**.
+   - Uncheck **Stop if the computer switches to battery power** *(prevents Task Scheduler Event 327 from terminating the wrapper when unplugging a laptop)*.
 6. **Settings Tab:**
    - Check **Allow task to be run on demand**.
    - Uncheck **Stop the task if it runs longer than**.
