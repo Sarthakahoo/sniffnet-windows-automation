@@ -1,6 +1,6 @@
 ================================================================================
 SNIFFNET AUTOMATION, TASK SCHEDULER & POWERSHELL WRAPPER — COMPLETE REFERENCE
-Last Updated: 10-12-2026
+Last Updated: 16-12-2026 (v1.1.0)
 ================================================================================
 
 1. FILE LOCATIONS & PATHS
@@ -11,7 +11,7 @@ Last Updated: 10-12-2026
 - Active PCAP Capture : C:\Program Files\Sniffnet\Sniffnet Logs\sniffnet.pcap
 - App Activity Log    : C:\Program Files\Sniffnet\Sniffnet Logs\sniffnet_activity.log
 - Session Lock File   : C:\Program Files\Sniffnet\Sniffnet Logs\wrapper_session.lock
-- Network Adapter     : <YOUR_NETWORK_ADAPTER_NAME>
+- Network Adapter     : <YOUR_NETWORK_ADAPTER_DESCRIPTION>
 
 ================================================================================
 2. TASK SCHEDULER CONFIGURATION ("Sniffnet Auto-Start")
@@ -23,13 +23,17 @@ Last Updated: 10-12-2026
     1) At log on      : Starts Sniffnet automatically when signing into Windows.
     2) On an event    : Log: System | Source: Microsoft-Windows-Power-Troubleshooter
                         Event ID: 1 (Automatically restarts & archives capture
-                        whenever the laptop wakes from Sleep/Hibernate).
+                        whenever the laptop wakes from Sleep/Hibernate; optional
+                        5-second delay allows Wi-Fi adapter re-initialization).
 - Action              :
     Program/script    : powershell.exe
     Add arguments     : -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Program Files\Sniffnet\Start-Sniffnet.ps1"
 - Conditions          :
     * Unchecked "Start the task only if the computer is on AC power" so Sniffnet
-      runs reliably on battery power as well as plugged in.
+      can launch on battery power as well as plugged in.
+    * Unchecked "Stop if the computer switches to battery power" so Windows
+      Task Scheduler (Event 327) does not terminate the running wrapper when
+      unplugging a laptop from AC power.
 - Settings            :
     * Allow task to be run on demand: Enabled
     * Stop the task if it runs longer than: Unchecked (runs indefinitely)
@@ -40,26 +44,31 @@ Last Updated: 10-12-2026
 ================================================================================
 3. POWERSHELL WRAPPER SCRIPT BREAKDOWN (Start-Sniffnet.ps1)
 --------------------------------------------------------------------------------
-[Startup & Duplicate Prevention]
+[Startup, Cleanup & File-Lock Safe Archiving]
 - Single-Instance Guard : Scans running powershell.exe processes for any older
                           instance executing Start-Sniffnet.ps1 and terminates it
                           before continuing.
-- Process Cleanup       : Stops any leftover sniffnet.exe process before starting
-                          a fresh session.
 - Abrupt Termination    : Creates wrapper_session.lock on startup and removes it
-  Forensic Detection      on clean exit. If the lock file still exists on the
-                          next launch, logs an ALERT that the previous run was
-                          force-killed (Task Scheduler End, Task Manager, or reboot).
+  Forensic Detection      on clean exit (and prior to manual tray restarts). If
+                          the lock file still exists on the next launch, logs an
+                          ALERT that the previous run was force-killed (Task
+                          Scheduler End, Task Manager, or reboot).
+- Process Cleanup First : Stops any leftover sniffnet.exe process and waits up
+                          to 5 seconds for process exit BEFORE archiving so
+                          Windows releases the write lock on sniffnet.pcap.
+- Safe Session Archive  : Renames the previous session's sniffnet.pcap to
+                          sniffnet_dd-MM-yyyy_HH-mm-ss.pcap using its last
+                          modified timestamp. Includes a 10-attempt (5-second)
+                          retry loop with verified error logging to handle any
+                          delayed kernel file-handle release on large captures.
 
 [Instant-Start & Headless Window Control]
-- Session Archiving     : Immediately renames the previous session's sniffnet.pcap
-                          to sniffnet_dd-MM-yyyy_HH-mm-ss.pcap using its last
-                          modified timestamp before starting a new capture.
 - Adapter Auto-Bind     : Launches sniffnet.exe with:
-                          -a "<YOUR_NETWORK_ADAPTER_NAME>"
-- Window Hiding         : Waits 4 seconds for the GUI to initialize, locates the
-                          window titled "Sniffnet*" via Win32 EnumWindows (by PID),
-                          and hides it cleanly from the desktop and taskbar.
+                          -a "<YOUR_NETWORK_ADAPTER_DESCRIPTION>"
+- Dynamic Window Hiding : Polls every 250ms (up to 10 seconds total) for the
+                          window titled "Sniffnet*" via Win32 EnumWindows (by PID)
+                          and hides it cleanly from the desktop and taskbar the
+                          instant it initializes.
 
 [Tiered Storage & Retention Lifecycle]
 - Days 0 to 3           : Kept as uncompressed .pcap files for instant opening
@@ -72,19 +81,20 @@ Last Updated: 10-12-2026
 - 15 GB Folder Size Cap : Checks total size of Sniffnet Logs and deletes the
                           oldest archives first if total size ever exceeds 15 GB.
 
-[System Tray Icon & Right-Click Context Menu]
+[System Tray Icon & Context Menu]
 - Tray Icon Mode        : Uses ContextMenuStrip paired with a proper WinForms
-                          Application::Run($appContext) message pump. Right-click
-                          opens the menu cleanly; left-click has no bound action
-                          so clicks never conflict or steal window focus.
+                          Application::Run($appContext) message pump. Double-clicking
+                          the tray icon toggles the Sniffnet window immediately;
+                          right-clicking opens the context menu cleanly.
 - Right-Click Options   :
     1) Show / Hide Sniffnet : Queries live "Sniffnet*" HWND via EnumWindows and
                               toggles visibility/restore cleanly (even after full
                               screen or sleep/wake).
     2) Open Activity Log    : Opens sniffnet_activity.log in Notepad.
     3) Open Logs Folder     : Opens C:\Program Files\Sniffnet\Sniffnet Logs in Explorer.
-    4) Restart Capture      : Logs manual restart, exits current wrapper cleanly,
-                              and starts a fresh capture session.
+    4) Restart Capture      : Logs manual restart, clears the session lock file,
+                              exits current wrapper cleanly, and starts a fresh
+                              capture session.
     5) Exit Sniffnet        : Stops sniffnet.exe, logs manual exit, removes the
                               session lock, and removes the tray icon.
 
@@ -92,9 +102,11 @@ Last Updated: 10-12-2026
 - 1-Minute Hover Tooltip: Updates the tray icon hover text every 60 seconds with
                           live capture size and uptime (e.g.,
                           "Sniffnet: 133.85 MB | Up 0h 5m").
-- 30-Minute Heartbeat   : Checks every 30 minutes that sniffnet.exe is responding,
-                          measures .pcap growth in MB (flagging IDLE/STALLED if
-                          growth is 0 MB), checks for duplicate instances, and
+- 30-Minute Heartbeat   : Checks every 30 minutes that sniffnet.exe is responding
+                          and measures .pcap growth in MB. If growth is 0 MB,
+                          checks the configured network adapter state to
+                          distinguish between NO NETWORK (Adapter Disconnected)
+                          and IDLE/STALLED, checks for duplicate instances, and
                           writes a status line to sniffnet_activity.log.
 - Log Auto-Trimming     : Keeps sniffnet_activity.log capped at the latest 500
                           lines so it never grows large.
